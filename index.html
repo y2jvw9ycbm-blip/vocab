@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Pro英単語マスター</title>
+<script src="https://jsdelivr.net"></script>
+<script src="https://cloudflare.com"></script>
+<style>
+  :root {
+    --bg: #f2f2f7;
+    --card: #ffffff;
+    --text: #1c1c1e;
+    --subtext: #8e8e93;
+    --border: #d1d1d6;
+    --accent: #007aff;
+    --accent-text: #ffffff;
+    --success: #34c759;
+    --danger: #ff3b30;
+  }
+  [data-theme="dark"] {
+    --bg: #000000;
+    --card: #1c1c1e;
+    --text: #f2f2f7;
+    --subtext: #98989d;
+    --border: #38383a;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg); color: var(--text);
+    margin: 0; padding: 14px; padding-bottom: 80px;
+    transition: background 0.2s, color 0.2s;
+  }
+  header {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 14px;
+  }
+  h1 { font-size: 18px; margin: 0; }
+  .badge {
+    background: var(--accent); color: var(--accent-text);
+    padding: 4px 10px; border-radius: 12px; font-size: 12px; font-weight: bold;
+  }
+  .tabs {
+    display: flex; gap: 6px; margin-bottom: 16px;
+    background: var(--card); padding: 4px; border-radius: 12px;
+    border: 1px solid var(--border);
+  }
+  .tab {
+    flex: 1; text-align: center; padding: 8px 4px; font-size: 13px;
+    font-weight: bold; border-radius: 8px; cursor: pointer; color: var(--subtext);
+  }
+  .tab.active { background: var(--accent); color: var(--accent-text); }
+  .section { display: none; }
+  .section.active { display: block; }
+
+  .card {
+    background: var(--card); border-radius: 16px; padding: 20px;
+    border: 1px solid var(--border); margin-bottom: 14px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+  }
+  .word-header { text-align: center; margin-bottom: 16px; }
+  .word-main { font-size: 30px; font-weight: bold; margin-bottom: 4px; }
+  .phonetic { font-size: 15px; color: var(--subtext); font-family: monospace; margin-bottom: 8px; }
+  .speak-row { display: flex; justify-content: center; gap: 8px; margin-top: 8px; }
+  .btn-sm {
+    padding: 8px 14px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--bg); color: var(--text); font-size: 13px; font-weight: bold; cursor: pointer;
+  }
+
+  .choices { display: flex; flex-direction: column; gap: 10px; }
+  .choice-btn {
+    width: 100%; padding: 14px; text-align: left; font-size: 16px; font-weight: 600;
+    border-radius: 12px; border: 1px solid var(--border);
+    background: var(--bg); color: var(--text); cursor: pointer; transition: 0.15s;
+  }
+  .choice-btn.correct { background: var(--success) !important; color: #fff !important; border-color: var(--success); }
+  .choice-btn.wrong { background: var(--danger) !important; color: #fff !important; border-color: var(--danger); }
+
+  .example-box {
+    margin-top: 16px; padding: 12px; border-radius: 10px;
+    background: var(--bg); font-size: 14px; line-height: 1.5; display: none;
+  }
+  .example-box.show { display: block; }
+
+  .primary-btn {
+    width: 100%; padding: 14px; border: none; border-radius: 12px;
+    background: var(--accent); color: var(--accent-text);
+    font-size: 16px; font-weight: bold; cursor: pointer; margin-top: 10px;
+  }
+  input, select {
+    width: 100%; padding: 11px; margin-bottom: 10px; border-radius: 10px;
+    border: 1px solid var(--border); background: var(--bg); color: var(--text);
+    font-size: 15px;
+  }
+  label { display: block; font-size: 13px; font-weight: bold; margin-bottom: 4px; color: var(--subtext); }
+
+  .color-dots { display: flex; gap: 12px; margin-top: 8px; }
+  .dot {
+    width: 34px; height: 34px; border-radius: 50%; cursor: pointer;
+    border: 2px solid var(--border);
+  }
+  .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; text-align: center; }
+  .stat-item { background: var(--bg); padding: 12px; border-radius: 12px; }
+  .stat-num { font-size: 22px; font-weight: bold; color: var(--accent); }
+  .help-text { font-size: 12px; color: var(--subtext); line-height: 1.5; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Pro英単語マスター</h1>
+  <span class="badge" id="dueBadge">今日の復習: 0語</span>
+</header>
+
+<div class="tabs">
+  <div class="tab active" onclick="switchTab('quiz', this)">4択学習</div>
+  <div class="tab" onclick="switchTab('add', this)">単語登録</div>
+  <div class="tab" onclick="switchTab('import', this)">Excel/PDF</div>
+  <div class="tab" onclick="switchTab('settings', this)">設定・統計</div>
+</div>
+
+<!-- 1. 4択クイズ画面 -->
+<div id="quiz" class="section active">
+  <div class="card" id="quizCard">
+    <div class="word-header">
+      <div class="word-main" id="qWord">読み込み中...</div>
+      <div class="phonetic" id="qPhonetic"></div>
+      <div class="speak-row">
+        <button class="btn-sm" onclick="speakText(currentWord?.word)">🔊 単語を発音</button>
+        <button class="btn-sm" onclick="speakText(currentWord?.example)">🔊 例文を発音</button>
+      </div>
+    </div>
+
+    <div class="choices" id="choicesBox"></div>
+
+    <div class="example-box" id="exampleBox">
+      <div style="font-weight:bold; margin-bottom:4px;" id="qExample"></div>
+      <div style="color:var(--subtext);" id="qExampleJa"></div>
+      <div style="font-size:12px; color:var(--accent); margin-top:6px; font-weight:bold;" id="nextReviewInfo"></div>
+    </div>
+
+    <button class="primary-btn" id="nextBtn" style="display:none;" onclick="loadNextQuiz()">次の問題へ ➔</button>
+  </div>
+</div>
+
+<!-- 2. 手動登録画面 -->
+<div id="add" class="section">
+  <div class="card">
+    <label>英単語 *</label>
+    <input type="text" id="inWord" placeholder="例: accomplish">
+    <label>発音記号（任意）</label>
+    <input type="text" id="inPhonetic" placeholder="例: /əkɑ́mplɪʃ/">
+    <label>日本語の意味 *</label>
+    <input type="text" id="inMeaning" placeholder="例: 〜を成し遂げる">
+    <label>英語の例文（任意）</label>
+    <input type="text" id="inExample" placeholder="例: She accomplished her goal.">
+    <label>例文の日本語訳（任意）</label>
+    <input type="text" id="inExampleJa" placeholder="例: 彼女は目標を達成した。">
+    <button class="primary-btn" onclick="addSingleWord()">＋ 単語を保存する</button>
+  </div>
+</div>
+
+<!-- 3. Excel / PDF 一括インポート画面 -->
+<div id="import" class="section">
+  <div class="card">
+    <h3 style="margin-top:0; font-size:16px;">Excel / CSV から一括登録</h3>
+    <p class="help-text">
+      左の列から順に <b>[A列:英単語] [B列:意味] [C列:発音記号] [D列:例文] [E列:例文訳]</b> の並びで作成したファイル（.xlsx / .xls / .csv）を選択してください。3,000語以上でも一括登録できます。
+    </p>
+    <input type="file" id="excelInput" accept=".xlsx,.xls,.csv" onchange="handleExcel(event)">
+  </div>
+
+  <div class="card">
+    <h3 style="margin-top:0; font-size:16px;">PDF から一括登録</h3>
+    <p class="help-text">
+      テキスト選択可能なPDFファイルから単語を抽出します。「<b>英単語 日本語の意味</b>」のペアを自動認識して登録します。
+    </p>
+    <input type="file" id="pdfInput" accept=".pdf" onchange="handlePDF(event)">
+    <div id="importStatus" style="font-size:13px; font-weight:bold; color:var(--accent); margin-top:8px;"></div>
+  </div>
+</div>
+
+<!-- 4. 設定・統計画面 -->
+<div id="settings" class="section">
+  <div class="card">
+    <h3 style="margin-top:0; font-size:16px;">学習データ統計</h3>
+    <div class="stat-grid">
+      <div class="stat-item">
+        <div class="stat-num" id="statTotal">0</div>
+        <div class="help-text">総登録単語数</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-num" id="statMastered">0</div>
+        <div class="help-text">定着済み(間隔7日+)</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3 style="margin-top:0; font-size:16px;">デザイン・カラー設定</h3>
+    <label>外観モード</label>
+    <select id="themeSelect" onchange="changeTheme(this.value)">
+      <option value="light">ライトモード</option>
+      <option value="dark">ダークモード</option>
+    </select>
+
+    <label>アクセントカラー</label>
+    <div class="color-dots">
+      <div class="dot" style="background:#007aff;" onclick="changeAccent('#007aff')"></div>
+      <div class="dot" style="background:#34c759;" onclick="changeAccent('#34c759')"></div>
+      <div class="dot" style="background:#ff9500;" onclick="changeAccent('#ff9500')"></div>
+      <div class="dot" style="background:#af52de;" onclick="changeAccent('#af52de')"></div>
+      <div class="dot" style="background:#ff2d55;" onclick="changeAccent('#ff2d55')"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <button class="btn-sm" style="width:100%; color:var(--danger);" onclick="clearAllData()">すべての単語データを削除</button>
+  </div>
+</div>
+
+<script>
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cloudflare.com';
+
+  let db;
+  let allWords = [];
+  let currentWord = null;
+  let answered = false;
+
+  const request = indexedDB.open("VocabMasterDB", 1);
+  request.onupgradeneeded = (e) => {
+    db = e.target.result;
+    if (!db.objectStoreNames.contains("words")) {
+      db.createObjectStore("words", { keyPath: "id", autoIncrement: true });
+    }
+  };
+  request.onsuccess = (e) => {
+    db = e.target.result;
+    loadWordsFromDB();
+  };
+
+  function loadWordsFromDB() {
+    const tx = db.transaction("words", "readonly");
+    const store = tx.objectStore("words");
+    const req = store.getAll();
+    req.onsuccess = async () => {
+      allWords = req.result;
+      if (allWords.length === 0) {
+        const samples = [
+          { word: "accomplish", phonetic: "/əkɑ́mplɪʃ/", meaning: "〜を成し遂げる", example: "She accomplished her goal.", exampleJa: "彼女は目標を達成した。", interval: 0, nextReview: 0 },
+          { word: "essential", phonetic: "/ɪsénʃəl/", meaning: "不可欠な、本質的な", example: "Water is essential for life.", exampleJa: "水は生命に不可欠だ。", interval: 0, nextReview: 0 },
+          { word: "inevitable", phonetic: "/ɪnévətəbl/", meaning: "避けられない、必然的な", example: "Change is inevitable.", exampleJa: "変化は避けられない。", interval: 0, nextReview: 0 },
+
+{ word: "reluctant", phonetic: "/rɪlʌ́ktənt/", meaning: "気が進まない", example: "He was reluctant to admit his mistake.", exampleJa: "彼は自分の間違いを認めるのに気が進まなかった。", interval: 0, nextReview: 0 }
+];
+await bulkAddWords(samples);
+} else {
+updateStats();
+loadNextQuiz();
+}
+};
+}
+function bulkAddWords(items) {
+return new Promise((resolve) => {
+const tx = db.transaction("words", "readwrite");
+const store = tx.objectStore("words");
+items.forEach(item => store.add(item));
+tx.oncomplete = () => {
+loadWordsFromDB();
+resolve();
+};
+});
+}
+function updateWordInDB(wordObj) {
+const tx = db.transaction("words", "readwrite");
+tx.objectStore("words").put(wordObj);
+}
+function getDueWords() {
+const now = Date.now();
+return allWords.filter(w => !w.nextReview || w.nextReview <= now);
+}
+function loadNextQuiz() {
+answered = false;
+document.getElementById("nextBtn").style.display = "none";
+document.getElementById("exampleBox").classList.remove("show");
+const due = getDueWords();
+updateStats();
+if (allWords.length < 4) {
+document.getElementById("qWord").textContent = "4単語以上登録してください";
+document.getElementById("choicesBox").innerHTML = "";
+return;
+}
+if (due.length === 0) {
+document.getElementById("qWord").textContent = "🎉 今日の復習は完了です！";
+document.getElementById("qPhonetic").textContent = "新しい単語を追加するか、明日また復習しましょう";
+document.getElementById("choicesBox").innerHTML = "";
+return;
+}
+currentWord = due[Math.floor(Math.random() * due.length)];
+document.getElementById("qWord").textContent = currentWord.word;
+document.getElementById("qPhonetic").textContent = currentWord.phonetic || "";
+let options = [currentWord.meaning];
+const others = allWords.filter(w => w.meaning !== currentWord.meaning);
+while (options.length < 4 && others.length > 0) {
+const r = Math.floor(Math.random() * others.length);
+const picked = others.splice(r, 1)[0];
+if (picked && !options.includes(picked.meaning)) {
+options.push(picked.meaning);
+}
+}
+options.sort(() => Math.random() - 0.5);
+const box = document.getElementById("choicesBox");
+box.innerHTML = "";
+options.forEach(opt => {
+const btn = document.createElement("button");
+btn.className = "choice-btn";
+btn.textContent = opt;
+btn.onclick = () => checkAnswer(btn, opt === currentWord.meaning);
+box.appendChild(btn);
+});
+}
+function checkAnswer(btn, isCorrect) {
+if (answered) return;
+answered = true;
+const buttons = document.querySelectorAll(".choice-btn");
+buttons.forEach(b => {
+if (b.textContent === currentWord.meaning) b.classList.add("correct");
+});
+const dayMs = 24 * 60 * 60 * 1000;
+if (isCorrect) {
+btn.classList.add("correct");
+speakText(currentWord.word);
+const nextDays = currentWord.interval === 0 ? 1 : Math.round(currentWord.interval * 2.5);
+currentWord.interval = nextDays;
+currentWord.nextReview = Date.now() + nextDays * dayMs;
+document.getElementById("nextReviewInfo").textContent = ✅ 正解！次回の復習予定: ${nextDays}日後;
+} else {
+btn.classList.add("wrong");
+currentWord.interval = 0;
+currentWord.nextReview = Date.now();
+document.getElementById("nextReviewInfo").textContent = ❌ 不正解（今日の復習リストに残ります）;
+}
+updateWordInDB(currentWord);
+updateStats();
+document.getElementById("qExample").textContent = currentWord.example || "（例文は登録されていません）";
+document.getElementById("qExampleJa").textContent = currentWord.exampleJa || "";
+document.getElementById("exampleBox").classList.add("show");
+document.getElementById("nextBtn").style.display = "block";
+}
+function speakText(text) {
+if (!text) return;
+speechSynthesis.cancel();
+const u = new SpeechSynthesisUtterance(text);
+u.lang = "en-US";
+speechSynthesis.speak(u);
+}
+async function addSingleWord() {
+const word = document.getElementById("inWord").value.trim();
+const meaning = document.getElementById("inMeaning").value.trim();
+if (!word || !meaning) return alert("英単語と意味は必須です");
+await bulkAddWords([{
+word,
+phonetic: document.getElementById("inPhonetic").value.trim(),
+meaning,
+example: document.getElementById("inExample").value.trim(),
+exampleJa: document.getElementById("inExampleJa").value.trim(),
+interval: 0,
+nextReview: 0
+}]);
+["inWord", "inPhonetic", "inMeaning", "inExample", "inExampleJa"].forEach(id => document.getElementById(id).value = "");
+alert("登録しました！");
+}
+function handleExcel(e) {
+const file = e.target.files[0];
+if (!file) return;
+const status = document.getElementById("importStatus");
+status.textContent = "Excelデータを解析中...";
+const reader = new FileReader();
+reader.onload = async (evt) => {
+try {
+const data = new Uint8Array(evt.target.result);
+const workbook = XLSX.read(data, { type: "array" });
+const sheet = workbook.Sheets[workbook.SheetNames[0]];
+const rows = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+const newItems = [];
+rows.forEach((r, idx) => {
+if (!r || !r[0] || !r[1]) return;
+if (idx === 0 && String(r[0]).toLowerCase().includes("word")) return;
+newItems.push({
+word: String(r[0]).trim(),
+meaning: String(r[1]).trim(),
+phonetic: r[2] ? String(r[2]).trim() : "",
+example: r[3] ? String(r[3]).trim() : "",
+exampleJa: r[4] ? String(r[4]).trim() : "",
+interval: 0,
+nextReview: 0
+});
+});
+await bulkAddWords(newItems);
+status.textContent = ✅ ${newItems.length}語の登録が完了しました！;
+} catch (err) {
+status.textContent = "⚠️ 読み込みに失敗しました。ファイル形式を確認してください。";
+}
+};
+reader.readAsArrayBuffer(file);
+}
+async function handlePDF(e) {
+const file = e.target.files[0];
+if (!file) return;
+const status = document.getElementById("importStatus");
+status.textContent = "PDFを解析中...（ページ数が多いと数秒かかります）";
+try {
+const arrayBuffer = await file.arrayBuffer();
+const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+let fullText = "";
+for (let i = 1; i <= pdf.numPages; i++) {
+const page = await pdf.getPage(i);
+const content = await page.getTextContent();
+const lines = content.items.map(item => item.str).join(" ");
+fullText += lines + "\n";
+}
+const newItems = [];
+const matches = fullText.matchAll(/([a-zA-Z-]{2,})\s*[,|\t|\s]+([^\x01-\x7E\n]{1,30})/g);
+for (const m of matches) {
+newItems.push({
+word: m[1].trim(),
+meaning: m[2].trim(),
+phonetic: "",
+example: "",
+exampleJa: "",
+interval: 0,
+nextReview: 0
+});
+}
+if (newItems.length === 0) {
+status.textContent = "⚠️ 単語を抽出できませんでした。文字選択可能なPDFか、Excel形式をお試しください。";
+return;
+}
+await bulkAddWords(newItems);
+status.textContent = ✅ PDFから ${newItems.length}語の登録が完了しました！;
+} catch (err) {
+status.textContent = "⚠️ PDFの解析中にエラーが発生しました。";
+}
+}
+function switchTab(id, el) {
+document.querySelectorAll(".section").forEach(s => s.classList.remove("active"));
+document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+document.getElementById(id).classList.add("active");
+el.classList.add("active");
+if (id === "quiz") loadNextQuiz();
+}
+function updateStats() {
+document.getElementById("dueBadge").textContent = 今日の復習: ${getDueWords().length}語;
+document.getElementById("statTotal").textContent = allWords.length;
+document.getElementById("statMastered").textContent = allWords.filter(w => w.interval >= 7).length;
+}
+function changeTheme(mode) {
+document.documentElement.setAttribute("data-theme", mode);
+localStorage.setItem("vocab_theme", mode);
+}
+function changeAccent(color) {
+document.documentElement.style.setProperty("--accent", color);
+localStorage.setItem("vocab_accent", color);
+}
+function clearAllData() {
+if (!confirm("本当にすべての単語データを削除しますか？")) return;
+const tx = db.transaction("words", "readwrite");
+tx.objectStore("words").clear();
+tx.oncomplete = () => loadWordsFromDB();
+}
+const savedTheme = localStorage.getItem("vocab_theme");
+if (savedTheme) {
+changeTheme(savedTheme);
+document.getElementById("themeSelect").value = savedTheme;
+}
+const savedAccent = localStorage.getItem("vocab_accent");
+if (savedAccent) changeAccent(savedAccent);
+  </script>
+</body>
+</html>
